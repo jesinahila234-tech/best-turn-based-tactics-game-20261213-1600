@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lanterns of the Ninth Tide — turn-based tactics</title>
+<style>
+  :root{
+    --ink:#f3e9d2; --dim:#b9c4c9; --panel:#10222e; --panel2:#16303f; --line:#2e5266;
+    --amber:#ffb648; --amber2:#ff8a3d; --teal:#39d0c4; --coral:#ff6b6b; --violet:#9b7bff;
+    --good:#7ee08a; --bad:#ff7a72;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;overflow:hidden;background:#07141d;color:var(--ink);
+    font-family:Georgia,'Iowan Old Style','Times New Roman',serif;}
+  #app{display:flex;flex-direction:column;height:100vh;
+    background:radial-gradient(1100px 520px at 18% -10%,#1b4256 0%,#0a1f2c 55%,#07141d 100%);}
+  header{display:flex;align-items:center;gap:14px;padding:8px 16px 6px;border-bottom:1px solid var(--line);
+    background:linear-gradient(180deg,rgba(22,48,63,.92),rgba(13,32,44,.92));}
+  .lamp{width:34px;height:34px;flex:0 0 auto;filter:drop-shadow(0 0 9px rgba(255,182,72,.85))}
+  h1{font-size:25px;margin:0;letter-spacing:.4px;font-weight:700;white-space:nowrap}
+  h1 .tide{color:var(--amber)}
+  #chapterLabel{font-size:14px;color:var(--teal);white-space:nowrap}
+  #objective{font-size:14px;color:var(--ink);background:rgba(255,182,72,.12);border:1px solid rgba(255,182,72,.45);
+    border-radius:8px;padding:5px 10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #turnLabel{margin-left:auto;font-size:15px;color:var(--amber);white-space:nowrap;font-variant-numeric:tabular-nums}
+  button{font-family:inherit;cursor:pointer;white-space:nowrap;border:1px solid var(--line);background:var(--panel2);color:var(--ink);
+    border-radius:8px;padding:7px 12px;font-size:14px;transition:background .12s,transform .12s}
+  button:hover:not(:disabled){background:#1e4256;transform:translateY(-1px)}
+  button:disabled{opacity:.38;cursor:default}
+  button.primary{background:linear-gradient(180deg,#ffb648,#ff8a3d);color:#2a1602;border-color:#ffcf87;font-weight:700}
+  button.primary:hover:not(:disabled){background:linear-gradient(180deg,#ffc46b,#ffa04d)}
+  #orderBar{display:flex;align-items:center;gap:4px;padding:6px 16px;border-bottom:1px solid rgba(46,82,102,.6);
+    background:rgba(9,25,35,.75);min-height:44px;overflow:hidden}
+  #orderBar .lbl{font-size:12px;letter-spacing:2px;color:var(--dim);margin-right:2px}
+  .chip{display:flex;align-items:center;gap:5px;border:1px solid var(--line);border-radius:999px;
+    padding:2px 7px 2px 2px;font-size:12px;background:rgba(16,34,46,.9);white-space:nowrap}
+  .chip .dot{width:20px;height:20px;border-radius:50%;display:grid;place-items:center;font-size:12px;font-weight:700;
+    background:radial-gradient(circle at 35% 30%,#ffe1a8,#ff9d3c);color:#331c02;border:1px solid #ffd9a0}
+  .chip.enemy .dot{background:radial-gradient(circle at 35% 30%,#c9b8ff,#5b3fa8);color:#efe9ff;border-color:#9b7bff}
+  .chip.done{opacity:.42} .chip.active{border-color:var(--amber);box-shadow:0 0 0 1px var(--amber),0 0 12px rgba(255,182,72,.45)}
+  .chip .hp{color:var(--dim);font-size:12px}
+  main{flex:1;display:flex;gap:12px;padding:10px 14px 6px;min-height:0}
+  #boardWrap{flex:0 0 auto;display:flex;align-items:flex-start}
+  canvas#board{border:2px solid #35596e;border-radius:12px;box-shadow:0 14px 44px rgba(0,0,0,.55),0 0 0 4px rgba(10,28,39,.8);
+    background:#0d2a38;cursor:pointer}
+  aside{flex:1;min-width:300px;display:flex;flex-direction:column;gap:9px;min-height:0}
+  .card{background:linear-gradient(180deg,rgba(22,48,63,.95),rgba(13,32,44,.95));border:1px solid var(--line);
+    border-radius:12px;padding:10px 12px;box-shadow:0 8px 24px rgba(0,0,0,.35)}
+  .card h2{margin:0 0 6px;font-size:13px;letter-spacing:2.2px;color:var(--teal);font-weight:700}
+  #unitCard{min-height:118px}
+  .unitHead{display:flex;align-items:center;gap:10px}
+  .portrait{width:52px;height:52px;border-radius:50%;flex:0 0 auto;display:grid;place-items:center;
+    font-size:24px;font-weight:700;color:#331c02;border:2px solid #ffd9a0;
+    background:radial-gradient(circle at 35% 28%,#fff0cf,#ffb648 58%,#e07b2a);box-shadow:0 0 16px rgba(255,182,72,.5)}
+  .portrait.enemy{color:#efe9ff;border-color:#9b7bff;background:radial-gradient(circle at 35% 28%,#d8ccff,#7a5fd0 58%,#3d2a73);
+    box-shadow:0 0 16px rgba(155,123,255,.5)}
+  .unitName{font-size:20px;font-weight:700;line-height:1.1}
+  .unitClass{font-size:13px;color:var(--dim)}
+  .hpbar{height:10px;border-radius:5px;background:#0a1a24;border:1px solid var(--line);overflow:hidden;margin:8px 0 6px}
+  .hpfill{height:100%;background:linear-gradient(90deg,#57c96e,#9be15d);transition:width .35s}
+  .hpfill.low{background:linear-gradient(90deg,#e0524d,#ff9d5c)}
+  .stats{display:flex;flex-wrap:wrap;gap:5px 12px;font-size:14px}
+  .stats b{color:var(--amber)}
+  .ability{margin-top:7px;font-size:13.5px;color:var(--dim);line-height:1.35}
+  .ability b{color:var(--ink)}
+  #forecast{min-height:104px;border-color:rgba(255,182,72,.5)}
+  #forecast .vs{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:16px}
+  #forecast .side{text-align:center;flex:1}
+  #forecast .side .nm{font-weight:700;font-size:15px}
+  #forecast .dmg{font-size:26px;font-weight:700;color:var(--amber)}
+  #forecast .dmg.counter{color:var(--coral)}
+  #forecast .note{text-align:center;color:var(--dim);font-size:13px;margin-top:4px;line-height:1.4}
+  #actions{display:flex;gap:7px;flex-wrap:wrap}
+  #actions button{flex:1;white-space:nowrap}
+  #log{min-height:104px;overflow:hidden;font-size:13.5px;line-height:1.45;color:var(--dim)}
+  #log div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #log .good{color:var(--good)} #log .bad{color:var(--bad)} #log .gold{color:var(--amber)}
+  footer{display:flex;gap:16px;align-items:center;padding:5px 16px 9px;font-size:13px;color:var(--dim)}
+  footer b{color:var(--ink);font-weight:600}
+  #banner{position:fixed;inset:0;display:none;place-items:center;background:rgba(4,12,18,.55);z-index:20}
+  #banner.show{display:grid}
+  .bannerCard{text-align:center;background:linear-gradient(180deg,#17384a,#0d2432);border:1px solid var(--amber);
+    border-radius:18px;padding:34px 54px;box-shadow:0 24px 70px rgba(0,0,0,.7),0 0 40px rgba(255,182,72,.25);max-width:760px}
+  .bannerCard .big{font-size:52px;font-weight:700;letter-spacing:1px;color:var(--amber);margin:0 0 8px;
+    text-shadow:0 0 26px rgba(255,182,72,.55)}
+  .bannerCard p{font-size:17px;color:var(--ink);line-height:1.55;margin:6px 0}
+  .bannerCard .stars{font-size:34px;color:var(--amber);letter-spacing:8px;margin:10px 0}
+  .bannerCard button{font-size:17px;padding:11px 26px;margin-top:14px}
+  #help{position:fixed;inset:0;display:none;place-items:center;background:rgba(4,12,18,.66);z-index:30}
+  #help.show{display:grid}
+  .helpCard{background:linear-gradient(180deg,#17384a,#0d2432);border:1px solid var(--line);border-radius:16px;
+    padding:26px 34px;max-width:780px;max-height:88vh;overflow:auto;font-size:15px;line-height:1.6}
+  .helpCard h2{color:var(--amber);margin:0 0 8px;font-size:26px}
+  .helpCard h3{color:var(--teal);margin:14px 0 4px;font-size:16px;letter-spacing:1px}
+  .helpCard ul{margin:4px 0;padding-left:20px}
+  #status{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <svg class="lamp" viewBox="0 0 48 48" aria-hidden="true"><path d="M24 3 L29 12 H19 Z" fill="#ffb648"/><rect x="18" y="12" width="12" height="15" rx="2" fill="#ffe1a8"/><circle cx="24" cy="19" r="4.5" fill="#ff8a3d"/><path d="M16 27 H32 L35 45 H13 Z" fill="#2e5266"/><path d="M14 35 H34" stroke="#ffb648" stroke-width="2.4"/></svg>
+    <h1>Lanterns of the <span class="tide">Ninth Tide</span></h1>
+    <span id="chapterLabel"></span>
+    <span id="objective"></span>
+    <span id="turnLabel"></span>
+    <button id="helpBtn" title="Help (H)">? Help</button>
+    <button id="soundBtn" title="Sound (M)">♪ On</button>
+    <button id="endTurnBtn" class="primary" title="End turn (E)">End Turn ▸</button>
+  </header>
+  <div id="orderBar" aria-label="Turn order"></div>
+  <main>
+    <div id="boardWrap"><canvas id="board" width="800" height="640"
+      aria-label="Tactics board: click a lantern-keeper to move and attack; arrow keys move the cursor, Enter confirms"></canvas></div>
+    <aside>
+      <section class="card" id="unitCard"></section>
+      <section class="card" id="forecast"></section>
+      <div id="actions">
+        <button id="abilityBtn">✦ Ability</button>
+        <button id="waitBtn">Wait</button>
+        <button id="undoBtn">↩ Undo move</button>
+      </div>
+      <section class="card" id="logCard"><h2>CHRONICLE</h2><div id="log"></div></section>
+      <section class="card" id="legend"><h2>CHART LEGEND</h2>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:4px 14px;font-size:13.5px;color:var(--dim)">
+          <span><i style="display:inline-block;width:13px;height:13px;border-radius:3px;background:#2c6e54;vertical-align:-2px"></i> Pinewood +2 def</span>
+          <span><i style="display:inline-block;width:13px;height:13px;border-radius:3px;background:#6e6a62;vertical-align:-2px"></i> High rock +1 rng</span>
+          <span><i style="display:inline-block;width:13px;height:13px;border-radius:3px;background:#5a6e7a;vertical-align:-2px"></i> Ruin +2 def, mends</span>
+          <span><i style="display:inline-block;width:13px;height:13px;border-radius:3px;background:#14425e;vertical-align:-2px"></i> Deep water blocks</span>
+          <span><span style="color:var(--coral)">⚔</span> intent: will strike</span>
+          <span><span style="color:var(--violet)">➤</span> intent: will hunt</span>
+        </div></section>
+    </aside>
+  </main>
+  <footer>
+    <span><b>Click</b> unit → blue tiles move → red enemy attacks</span>
+    <span><b>Tab / 1–5</b> select</span><span><b>Arrows + Enter</b> cursor</span>
+    <span><b>E</b> end turn</span><span><b>U</b> undo</span><span><b>H</b> help</span>
+    <span id="seedLabel" style="margin-left:auto"></span>
+  </footer>
+</div>
+<div id="banner"><div class="bannerCard" id="bannerCard"></div></div>
+<div id="help"><div class="helpCard" id="helpCard"></div></div>
+<p id="status" role="status" aria-live="polite"></p>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
